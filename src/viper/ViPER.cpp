@@ -100,9 +100,9 @@ ViPER::ViPER() :
 // On the built-in speaker the phone's hardware path already applies a 140 Hz high-pass
 // (MediaTek ACF), so boosting 31..125 Hz there only burns headroom: the speaker profile
 // keeps the same mid/treble curve and replaces the sub-140 Hz boost with upper-bass body.
-static const float kProfileFull[10]    = {-0.969f, 4.791f, 5.834f, 3.886f, 3.530f, 3.759f, 4.453f, 5.385f, 4.129f, 5.386f};
+static const float kProfileFull[10]    = {-7.315f, 7.412f, 7.700f, 0.617f, -1.229f, 1.835f, 3.995f, 5.250f, 7.212f, 6.003f};
 static const float kProfileSpeaker[10] = {0.049f, 2.817f, 4.898f, 4.088f, 3.409f, 4.163f, 4.655f, 5.377f, 3.837f, 4.700f};
-static const float kPreampFull    = 0.794328f;   // -2 dB
+static const float kPreampFull    = 0.707946f;   // -3 dB
 static const float kPreampSpeaker = 0.794328f;   // -2 dB
 
 void ViPER::applyInnovaTexProfile() {
