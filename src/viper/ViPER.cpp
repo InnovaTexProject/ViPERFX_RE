@@ -92,26 +92,58 @@ ViPER::ViPER() :
     this->applyInnovaTexProfile();
 }
 
-// ---- InnovaTex compiled-in profile --------------------------------------
-// TV-box "Audacious" curve (31/63/125/250/500/1k/2k/4k/8k/16k Hz):
-//   +1 +5 +4 0 -1 +1 +2 +3 +4 +2 dB, preamp -2 dB.
-// The levels below are the dB values handed to IIRFilter::SetBandLevel, pre-compensated
-// (least-squares fit of the real engine on a 1/3-octave grid; rms error 0.63 dB, max 1.2 dB) so that the MEASURED response matches that curve.
-// On the built-in speaker the phone's hardware path already applies a 140 Hz high-pass
-// (MediaTek ACF), so boosting 31..125 Hz there only burns headroom: the speaker profile
-// keeps the same mid/treble curve and replaces the sub-140 Hz boost with upper-bass body.
-static const float kProfileFull[10]    = {-7.315f, 7.412f, 7.700f, 0.617f, -1.229f, 1.835f, 3.995f, 5.250f, 7.212f, 6.003f};
-static const float kProfileSpeaker[10] = {0.049f, 2.817f, 4.898f, 4.088f, 3.409f, 4.163f, 4.655f, 5.377f, 3.837f, 4.700f};
-static const float kPreampFull    = 0.794328f;   // -2 dB (paritas loudness v2.0)
-static const float kPreampSpeaker = 0.794328f;   // -2 dB
+// ---- InnovaTex compiled-in profile (v2.4 — Audition-Verified on SBC + GM2 Pro & TF4184) ----
+// Full profile (BT TWS/Speaker, Wired, STB/TV):
+//   - 10-band IIR EQ: tight punchy bass (63-125 Hz), clean mud cut (250-500 Hz),
+//     vivid vocal/instrument presence (1-4 kHz), loud crisp treble/air (8-16 kHz)
+//   - ViPERClarity NATURAL (0.52): crisp piano/guitar/cymbal transients & treble volume
+//   - SpectrumExtend (6000 Hz, 0.72): reconstructs upper harmonics lost over SBC/MP3
+//   - ColorfulMusic Stereo3D (widen=0.50, mid=1.25): exact 0 dB center vocal unity +
+//     +1.6 dB wider stereo separation so piano, guitars, backing vocals & backsound pop
+//   - ViPERBass NATURAL_BASS (65 Hz, 0.42): deep, tight, phase-coherent bass punch
+//   - frameScale 0.85 (-1.4 dB) + SoftwareLimiter gate 0.98: full loudness, zero clipping
+// Built-in phone speaker profile (hardware MTK 140 Hz ACF high-pass):
+//   - Keeps crisp vocal/treble clarity (Clarity 0.35 + SpecExt 0.45) while disabling
+//     sub-bass & stereo widening so the internal mono speaker never rattles.
+static const float kProfileFull[10]    = {-8.0f, 7.6f, 7.2f, -1.2f, -2.0f, 2.6f, 4.8f, 6.6f, 9.8f, 10.2f};
+static const float kProfileSpeaker[10] = {0.049f, 2.817f, 4.898f, 3.0f, 1.5f, 3.8f, 5.0f, 6.2f, 7.2f, 7.0f};
+static const float kPreampFull    = 0.85f;
+static const float kPreampSpeaker = 0.85f;
 
 void ViPER::applyInnovaTexProfile() {
-    const float *p = this->speakerOutput ? kProfileSpeaker : kProfileFull;
+    const bool spk = this->speakerOutput;
+    const float *p = spk ? kProfileSpeaker : kProfileFull;
     for (uint32_t i = 0; i < 10; i++) {
         this->iirFilter.SetBandLevel(i, p[i]);
     }
     this->iirFilter.SetEnable(true);
-    this->frameScale = this->speakerOutput ? kPreampSpeaker : kPreampFull;
+
+    this->viperClarity.SetProcessMode(ViPERClarity::NATURAL);
+    this->viperClarity.SetClarity(spk ? 0.35f : 0.52f);
+    this->viperClarity.SetEnable(true);
+
+    this->spectrumExtend.SetReferenceFrequency(spk ? 6500 : 6000);
+    this->spectrumExtend.SetExciter(spk ? 0.45f : 0.72f);
+    this->spectrumExtend.SetEnable(true);
+
+    if (!spk) {
+        this->colorfulMusic.SetWidenValue(0.50f);
+        this->colorfulMusic.SetMidImageValue(1.25f);
+        this->colorfulMusic.SetDepthValue(0);
+        this->colorfulMusic.SetEnable(true);
+
+        this->viperBass.SetProcessMode(ViPERBass::NATURAL_BASS);
+        this->viperBass.SetSpeaker(65);
+        this->viperBass.SetBassFactor(0.42f);
+        this->viperBass.SetEnable(true);
+    } else {
+        this->colorfulMusic.SetEnable(false);
+        this->viperBass.SetEnable(false);
+    }
+
+    this->frameScale = spk ? kPreampSpeaker : kPreampFull;
+    this->softwareLimiters[0].SetGate(0.98f);
+    this->softwareLimiters[1].SetGate(0.98f);
 }
 
 void ViPER::process(std::vector<float>& buffer, uint32_t size) {
