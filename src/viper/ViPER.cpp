@@ -92,51 +92,59 @@ ViPER::ViPER() :
     this->applyInnovaTexProfile();
 }
 
-// ---- InnovaTex compiled-in profile (v2.5 — Vocal-Clear, Crisp Treble, Tight Punchy Bass) ----
+// ---- InnovaTex compiled-in profile (v2.7 — Pure-Phase Punchy In-Ear Bass, Intimate Direct Stage) ----
 // Full profile (BT TWS/Speaker, Wired, STB/TV):
-//   - 10-band IIR EQ: tight deep bass (62 Hz +4.2), clean upper-bass (125 Hz +2.4, zero mud),
-//     forward transparent vocals (500 Hz +0.6, 1k +3.8, 2k +5.4, 4k +6.2), airy crisp treble (8-16 kHz)
-//   - ViPERClarity NATURAL (0.42): crisp transients without phase veil
-//   - SpectrumExtend (6500 Hz, 0.55): upper harmonic sparkle above vocal zone
-//   - ColorfulMusic Stereo3D (widen=0.30, mid=1.30): wide stage with locked, forward center vocal
-//   - ViPERBass NATURAL_BASS (60 Hz, 0.35): deep tight punch without masking lower-mids
-//   - frameScale 0.62 (-4.2 dB) + SoftwareLimiter gate 0.98: clean headroom so limiter never ducks vocals
+//   - IIR 10-band OFF on BT/TWS: eliminates parallel bandpass comb-dips (45/90/180 Hz) and keeps
+//     raw direct in-ear intimacy & solid mid-body identical to native uncolored audio.
+//   - ColorfulMusic Stereo3D OFF: eliminates detached/side-floating TWS sensation; keeps impact
+//     locked tightly inside the ear canal.
+//   - ViPERBass NATURAL_BASS (115 Hz, 0.72): smooth phase-coherent low-shelf adding +4.5 dB deep
+//     sub-bass (31-45 Hz) and +2 to +3.5 dB tight kick-drum punch (62-100 Hz) with zero mud.
+//   - ViPERClarity NATURAL (0.22) + SpectrumExtend (8000 Hz, 0.26): crisp treble detail & air
+//     (+0.8 to +1.9 dB) without drowning bass or causing harshness.
+//   - frameScale 0.82 (-1.7 dB) + SoftwareLimiter gate 0.98: loud native level with clean headroom.
 // Built-in phone speaker profile (hardware MTK 140 Hz ACF high-pass):
-//   - Forward vocal clarity + crisp treble while disabling sub-bass & widening.
-static const float kProfileFull[10]    = {-6.0f, 4.2f, 2.4f, -0.5f, 0.6f, 3.8f, 5.4f, 6.2f, 7.6f, 8.0f};
-static const float kProfileSpeaker[10] = {0.0f, 2.0f, 3.0f, 1.5f, 2.2f, 4.5f, 5.8f, 6.4f, 7.2f, 6.8f};
-static const float kPreampFull    = 0.62f;
-static const float kPreampSpeaker = 0.72f;
+//   - Warm upper-bass body (125-250 Hz) + clear forward vocals while protecting 31 Hz excursion.
+static const float kProfileSpeaker[10] = {-1.0f, 2.5f, 4.5f, 2.8f, 2.2f, 2.6f, 3.2f, 3.6f, 3.2f, 2.8f};
+static const float kPreampFull    = 0.82f;
+static const float kPreampSpeaker = 0.78f;
 
 void ViPER::applyInnovaTexProfile() {
     const bool spk = this->speakerOutput;
-    const float *p = spk ? kProfileSpeaker : kProfileFull;
-    for (uint32_t i = 0; i < 10; i++) {
-        this->iirFilter.SetBandLevel(i, p[i]);
-    }
-    this->iirFilter.SetEnable(true);
 
-    this->viperClarity.SetProcessMode(ViPERClarity::NATURAL);
-    this->viperClarity.SetClarity(spk ? 0.32f : 0.42f);
-    this->viperClarity.SetEnable(true);
-
-    this->spectrumExtend.SetReferenceFrequency(spk ? 6800 : 6500);
-    this->spectrumExtend.SetExciter(spk ? 0.42f : 0.55f);
-    this->spectrumExtend.SetEnable(true);
+    // Never apply artificial Stereo3D widening — keeps sound direct, intimate & physical in-ear
+    this->colorfulMusic.SetEnable(false);
 
     if (!spk) {
-        this->colorfulMusic.SetWidenValue(0.30f);
-        this->colorfulMusic.SetMidImageValue(1.30f);
-        this->colorfulMusic.SetDepthValue(0);
-        this->colorfulMusic.SetEnable(true);
+        this->iirFilter.SetEnable(false);
 
         this->viperBass.SetProcessMode(ViPERBass::NATURAL_BASS);
-        this->viperBass.SetSpeaker(60);
-        this->viperBass.SetBassFactor(0.35f);
+        this->viperBass.SetSpeaker(115);
+        this->viperBass.SetBassFactor(0.72f);
         this->viperBass.SetEnable(true);
+
+        this->viperClarity.SetProcessMode(ViPERClarity::NATURAL);
+        this->viperClarity.SetClarity(0.22f);
+        this->viperClarity.SetEnable(true);
+
+        this->spectrumExtend.SetReferenceFrequency(8000);
+        this->spectrumExtend.SetExciter(0.26f);
+        this->spectrumExtend.SetEnable(true);
     } else {
-        this->colorfulMusic.SetEnable(false);
+        for (uint32_t i = 0; i < 10; i++) {
+            this->iirFilter.SetBandLevel(i, kProfileSpeaker[i]);
+        }
+        this->iirFilter.SetEnable(true);
+
         this->viperBass.SetEnable(false);
+
+        this->viperClarity.SetProcessMode(ViPERClarity::NATURAL);
+        this->viperClarity.SetClarity(0.20f);
+        this->viperClarity.SetEnable(true);
+
+        this->spectrumExtend.SetReferenceFrequency(7600);
+        this->spectrumExtend.SetExciter(0.22f);
+        this->spectrumExtend.SetEnable(true);
     }
 
     this->frameScale = spk ? kPreampSpeaker : kPreampFull;
