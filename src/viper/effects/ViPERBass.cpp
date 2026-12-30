@@ -24,23 +24,20 @@ void ViPERBass::Process(float *samples, uint32_t size) {
     if (!this->enable) return;
     if (size == 0) return;
 
-    // Iscle: TODO: Maybe we could attenuate the effect instead of the entire sample
-    if (this->antiPop < 1.0) {
-        for (uint32_t i = 0; i < size * 2; i += 2) {
-            samples[i] *= this->antiPop;
-            samples[i + 1] *= this->antiPop;
-            
-            float x = this->antiPop + this->samplingRatePeriod;
-            if (x > 1.0) x = 1.0;
-            this->antiPop = x;
-        }
-    }
+    // InnovaTex fix: NEVER fade-in/attenuate the entire dry signal over 1.0s!
+    // Apply a fast 5ms wet-only anti-click ramp to the added bass component only.
+    const float rampStep = 200.0f * this->samplingRatePeriod;
 
     switch (this->processMode) {
         case ProcessMode::NATURAL_BASS: {
             for (uint32_t i = 0; i < size * 2; i += 2) {
-                samples[i] += (float) this->biquad[0].ProcessSample(samples[i]) * this->bassFactor;
-                samples[i + 1] += (float) this->biquad[1].ProcessSample(samples[i + 1]) * this->bassFactor;
+                float factor = this->bassFactor * this->antiPop;
+                samples[i] += (float) this->biquad[0].ProcessSample(samples[i]) * factor;
+                samples[i + 1] += (float) this->biquad[1].ProcessSample(samples[i + 1]) * factor;
+                if (this->antiPop < 1.0f) {
+                    this->antiPop += rampStep;
+                    if (this->antiPop > 1.0f) this->antiPop = 1.0f;
+                }
             }
             break;
         }
@@ -56,8 +53,13 @@ void ViPERBass::Process(float *samples, uint32_t size) {
 
                 if (this->polyphase.Process(samples, size) == size) {
                     for (uint32_t i = 0; i < size * 2; i += 2) {
-                        samples[i] += buffer[i] * this->bassFactor;
-                        samples[i + 1] += buffer[i + 1] * this->bassFactor;
+                        float factor = this->bassFactor * this->antiPop;
+                        samples[i] += buffer[i] * factor;
+                        samples[i + 1] += buffer[i + 1] * factor;
+                        if (this->antiPop < 1.0f) {
+                            this->antiPop += rampStep;
+                            if (this->antiPop > 1.0f) this->antiPop = 1.0f;
+                        }
                     }
                     this->waveBuffer.PopSamples(size, true);
                 }
@@ -66,6 +68,7 @@ void ViPERBass::Process(float *samples, uint32_t size) {
         }
         case ProcessMode::SUBWOOFER: {
             this->subwoofer.Process(samples, size);
+            this->antiPop = 1.0f;
             break;
         }
     }

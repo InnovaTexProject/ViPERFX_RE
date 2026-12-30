@@ -72,7 +72,8 @@ LAB_0006d86c:
     this->unknown4 = uVar8;
     abs_sample = this->arr256[uVar8];
 LAB_0006d8fc:
-    fVar9 = this->unknown2 * 0.9999 + 0.0001;
+    // Transparent ~42ms release (eliminates sluggish 208ms volume pumping on hot tracks)
+    fVar9 = this->unknown2 * 0.9995 + 0.0005;
     fVar10 = fVar10 * 0.0999 + this->unknown3 * 0.8999;
     bVar1 = fVar10 < fVar9;
     this->unknown3 = fVar10;

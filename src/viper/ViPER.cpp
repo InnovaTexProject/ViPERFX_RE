@@ -106,7 +106,7 @@ ViPER::ViPER() :
 // Built-in phone speaker profile (hardware MTK 140 Hz ACF high-pass):
 //   - Warm upper-bass body (125-250 Hz) + clear forward vocals while protecting 31 Hz excursion.
 static const float kProfileSpeaker[10] = {-1.0f, 2.5f, 4.5f, 2.8f, 2.2f, 2.6f, 3.2f, 3.6f, 3.2f, 2.8f};
-static const float kPreampFull    = 0.82f;
+static const float kPreampFull    = 0.76f;
 static const float kPreampSpeaker = 0.78f;
 
 void ViPER::applyInnovaTexProfile() {
